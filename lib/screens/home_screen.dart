@@ -340,12 +340,17 @@ class _HomeScreenState extends State<HomeScreen> {
         ? List<String>.from(obterAcordesDoTom(tomSelecionado!))
         : <String>[];
 
+    final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF5F8FC),
       body: SafeArea(
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _buildHeader()),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _HomeHeaderDelegate(l10n: _l10n, landscape: landscape),
+            ),
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverList(
@@ -427,65 +432,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ── Widgets ───────────────────────────────────────────────────
 
-  Widget _buildHeader() {
-    final l10n = _l10n;
-    final landscape = MediaQuery.of(context).orientation == Orientation.landscape;
-    return Container(
-      padding: EdgeInsets.fromLTRB(24, landscape ? 12 : 28, 24, landscape ? 12 : 32),
-      color: const Color(0xFF0C1A2E),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF3B82F6),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.queue_music_rounded, color: Colors.white, size: 16),
-              ),
-              const SizedBox(width: 10),
-              const Text(
-                "KnownChords",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w200,
-                  letterSpacing: -0.2,
-                ),
-              ),
-            ],
-          ),
-          if (!landscape) ...[
-            const SizedBox(height: 20),
-            RichText(
-              text: TextSpan(
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.2,
-                  height: 1.15,
-                ),
-                children: [
-                  TextSpan(
-                    text: l10n.homeTitle1,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  TextSpan(
-                    text: '\n${l10n.homeTitle2}',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.35)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildSectionLabel(String label) {
     return Row(
       children: [
@@ -563,12 +509,14 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF3B82F6), size: 18),
             const SizedBox(width: 10),
-            Text(
-              l10n.tapChordsToStart,
-              style: TextStyle(
-                color: const Color(0xFF3B82F6).withValues(alpha: 0.8),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+            Expanded(
+              child: Text(
+                l10n.tapChordsToStart,
+                style: TextStyle(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.8),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],
@@ -993,4 +941,106 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _HomeHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _HomeHeaderDelegate({required this.l10n, required this.landscape});
+
+  final AppLocalizations l10n;
+  final bool landscape;
+
+  static const double _kBrandH = 30.0;
+  static const double _kTopExpanded = 28.0;
+  static const double _kTopCollapsed = 19.0;
+  static const double _kTitleGap = 20.0;
+  static const double _kTitleH = 72.0;
+  static const double _kBottomExpanded = 32.0;
+
+  @override
+  double get minExtent => _kTopCollapsed + _kBrandH + _kTopCollapsed;
+
+  @override
+  double get maxExtent => landscape
+      ? _kTopCollapsed + _kBrandH + _kTopCollapsed
+      : _kTopExpanded + _kBrandH + _kTitleGap + _kTitleH + _kBottomExpanded;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    final range = maxExtent - minExtent;
+    final t = range > 0 ? (shrinkOffset / range).clamp(0.0, 1.0) : 0.0;
+    final titleOpacity = (1.0 - t * 1.6).clamp(0.0, 1.0);
+    final brandTop = _kTopExpanded - (_kTopExpanded - _kTopCollapsed) * t;
+
+    return ClipRect(
+      child: Container(
+        color: const Color(0xFF0C1A2E),
+        child: Stack(
+          children: [
+            // Brand row — slides slightly upward as header collapses
+            Positioned(
+              top: brandTop,
+              left: 24,
+              right: 24,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF3B82F6),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.queue_music_rounded, color: Colors.white, size: 16),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text(
+                    "KnownChords",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w200,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Big title — fades out and slides up on scroll
+            if (!landscape)
+              Positioned(
+                top: _kTopExpanded + _kBrandH + _kTitleGap - shrinkOffset * 0.4,
+                left: 24,
+                right: 24,
+                child: Opacity(
+                  opacity: titleOpacity,
+                  child: RichText(
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.2,
+                        height: 1.15,
+                      ),
+                      children: [
+                        TextSpan(
+                          text: l10n.homeTitle1,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        TextSpan(
+                          text: '\n${l10n.homeTitle2}',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.35)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(_HomeHeaderDelegate old) =>
+      old.l10n != l10n || old.landscape != landscape;
 }
